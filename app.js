@@ -4,7 +4,7 @@ const words = {
 ar:{
 ageError:"هذا الموقع مخصص لمن أتمّوا 18 عاماً. لا يمكنك المتابعة بهذا التاريخ.",
 confirmError:"يرجى تأكيد أنك تبلغ 18 عاماً أو أكثر.",
-ageUnavailable:"تعذّر التحقق من العمر الآن. حاول مرة أخرى لاحقاً.",
+ageUnavailable:"تعذّر الاتصال بخدمة التحقق. يرجى المحاولة لاحقاً.",ageSetupIncomplete:"خدمة التحقق لم تكتمل تهيئتها بعد. يرجى التواصل مع مسؤول الموقع.",ageFunctionMissing:"تعذّر الوصول إلى خدمة التحقق. يحتاج مسؤول الموقع إلى مراجعة نشر الموقع.",ageDateInvalid:"يرجى التأكد من تاريخ الميلاد المدخل.",
 aiDisabled:"المساعد الذكي غير مفعّل في هذه النسخة التجريبية. لم يتم إرسال طلبك إلى أي مزوّد ذكاء اصطناعي.",
 assistant:"المساعد الذكي",writing:"الكتابة والمحتوى",research:"البحث والتحليل",visual:"الصور والتصميم",files:"الملفات و PDF",coding:"البرمجة",
 welcomeEyebrow:"أفكارك في أيدٍ أمينة",welcomeTitle:"ما الذي ترغب<br>في إنجازه اليوم؟",welcomeDescription:"ابدأ بفكرة أو سؤال أو مهمة. اختر الأداة المناسبة، واترك لـ Lumio تنظيم الخطوة التالية.",
@@ -15,7 +15,7 @@ fileTooLarge:"حجم الملف يتجاوز 6MB.",fileType:"نوع الملف �
 en:{
 ageError:"Lumio is for people aged 18 and over. You cannot continue with this date of birth.",
 confirmError:"Please confirm that you are at least 18 years old.",
-ageUnavailable:"Age eligibility could not be checked. Please try again later.",
+ageUnavailable:"The age-check service could not be reached. Please try again later.",ageSetupIncomplete:"The age-check service has not been configured yet. Please contact the site administrator.",ageFunctionMissing:"The age-check service is unavailable. The site administrator needs to review the deployment.",ageDateInvalid:"Please check the date of birth you entered.",
 aiDisabled:"The AI assistant is not enabled in this preview. Your prompt was not sent to any AI provider.",
 assistant:"AI assistant",writing:"Writing & content",research:"Research & analysis",visual:"Images & design",files:"Files & PDF",coding:"Coding",
 welcomeEyebrow:"YOUR IDEAS, IN GOOD HANDS",welcomeTitle:"What would you like<br>to work on today?",welcomeDescription:"Start with an idea, question, or task. Choose a tool and let Lumio help shape the next step.",
@@ -37,6 +37,10 @@ function ageFromDate(value){
 }
 async function api(path,options={}){
   const response=await fetch(path,{credentials:"same-origin",...options});
+  const contentType=response.headers.get("content-type")||"";
+  if(!contentType.includes("application/json")){
+    throw new Error(response.status===404?"verification_route_missing":"invalid_server_response");
+  }
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.error||"request_failed");
   return data;
@@ -123,7 +127,16 @@ $("ageContinue").addEventListener("click",async()=>{
     showScreen("appScreen");
     resetConversation();
   }catch(error){
-    $("ageError").textContent=error.message==="under_18"?t("ageError"):t("ageUnavailable");
+    const messages={
+      under_18:"ageError",
+      age_gate_not_configured:"ageSetupIncomplete",
+      verification_route_missing:"ageFunctionMissing",
+      invalid_server_response:"ageFunctionMissing",
+      invalid_request:"ageDateInvalid",
+      origin_denied:"ageFunctionMissing",
+      request_failed:"ageUnavailable"
+    };
+    $("ageError").textContent=t(messages[error.message]||"ageUnavailable");
   }finally{$("ageContinue").disabled=false;}
 });
 $("languageButton").addEventListener("click",()=>{
