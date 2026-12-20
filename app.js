@@ -1,388 +1,192 @@
-// ============================================================
-// Lumio — app.js  (Vercel فقط)
-// ============================================================
-
-const CFG = window.LUMIO_CONFIG || {};
-const DEFAULT_THEME = CFG.DEFAULT_THEME || 'dark';
-const DEFAULT_TOOL = CFG.DEFAULT_TOOL || 'assistant';
-const TOKEN_KEY = CFG.STORAGE_KEYS?.TOKEN || 'lumio_token';
-const CHAT_KEY = CFG.STORAGE_KEYS?.CHAT || 'lumio_chat';
-
 const $ = (id) => document.getElementById(id);
+const state = {lang:"ar",tool:"assistant",busy:false,file:null};
+const words = {
+ar:{
+ageError:"هذا الموقع مخصص لمن أتمّوا 18 عاماً. لا يمكنك المتابعة بهذا التاريخ.",
+confirmError:"يرجى تأكيد أنك تبلغ 18 عاماً أو أكثر.",
+ageUnavailable:"تعذّر التحقق من العمر الآن. حاول مرة أخرى لاحقاً.",
+aiDisabled:"المساعد الذكي غير مفعّل في هذه النسخة التجريبية. لم يتم إرسال طلبك إلى أي مزوّد ذكاء اصطناعي.",
+assistant:"المساعد الذكي",writing:"الكتابة والمحتوى",research:"البحث والتحليل",visual:"الصور والتصميم",files:"الملفات و PDF",coding:"البرمجة",
+welcomeEyebrow:"أفكارك في أيدٍ أمينة",welcomeTitle:"ما الذي ترغب<br>في إنجازه اليوم؟",welcomeDescription:"ابدأ بفكرة أو سؤال أو مهمة. اختر الأداة المناسبة، واترك لـ Lumio تنظيم الخطوة التالية.",
+suggestPlan:"خطّط لمشروع",suggestPlanSub:"حوّل الفكرة إلى خطوات",suggestEmail:"اكتب رسالة",suggestEmailSub:"صياغة أنيقة ومباشرة",suggestAnalyse:"حلّل فكرة",suggestAnalyseSub:"رؤية منظمة ومتوازنة",suggestBuild:"ابنِ شيئاً",suggestBuildSub:"من الفكرة إلى النموذج",
+composerPlaceholder:"اكتب ما تريد العمل عليه...",composerNote:"قد يخطئ الذكاء الاصطناعي. راجع المعلومات المهمة قبل الاعتماد عليها.",
+fileTooLarge:"حجم الملف يتجاوز 6MB.",fileType:"نوع الملف غير مدعوم.",thinking:"جارٍ تجهيز الطلب..."
+},
+en:{
+ageError:"Lumio is for people aged 18 and over. You cannot continue with this date of birth.",
+confirmError:"Please confirm that you are at least 18 years old.",
+ageUnavailable:"Age eligibility could not be checked. Please try again later.",
+aiDisabled:"The AI assistant is not enabled in this preview. Your prompt was not sent to any AI provider.",
+assistant:"AI assistant",writing:"Writing & content",research:"Research & analysis",visual:"Images & design",files:"Files & PDF",coding:"Coding",
+welcomeEyebrow:"YOUR IDEAS, IN GOOD HANDS",welcomeTitle:"What would you like<br>to work on today?",welcomeDescription:"Start with an idea, question, or task. Choose a tool and let Lumio help shape the next step.",
+suggestPlan:"Plan a project",suggestPlanSub:"Turn an idea into steps",suggestEmail:"Write a message",suggestEmailSub:"Clear, polished wording",suggestAnalyse:"Analyse an idea",suggestAnalyseSub:"A balanced perspective",suggestBuild:"Build something",suggestBuildSub:"From idea to prototype",
+composerPlaceholder:"Write what you want to work on...",composerNote:"AI can make mistakes. Check important information before relying on it.",
+fileTooLarge:"File exceeds the 6 MB limit.",fileType:"This file type is not supported.",thinking:"Preparing request..."
+}};
+const toolLabels={assistant:"assistant",write:"writing",research:"research",image:"visual",files:"files",code:"coding"};
+const t=(key)=>words[state.lang][key]||key;
 
-const authScreen = $('authScreen');
-const appScreen = $('appScreen');
-const authForm = $('authForm');
-const emailInput = $('email');
-const passwordInput = $('password');
-const authError = $('authError');
-const authSubmit = $('authSubmit');
-const pwToggle = $('pwToggle');
-const chat = $('chat');
-const form = $('inputForm');
-const promptInput = $('prompt');
-const sendBtn = $('sendBtn');
-const welcome = $('welcome');
-const toolTitle = $('toolTitle');
-const statusEl = $('status');
-const themeToggle = $('themeToggle');
-const clearBtn = $('clearBtn');
-const logoutBtn = $('logoutBtn');
-const bannerEl = $('banner');
-
-let currentTool = DEFAULT_TOOL;
-let isLoading = false;
-let authMode = 'login';
-
-const TOOL_NAMES = {
-  assistant: 'المساعد الذكي',
-  write: 'الكتابة والمحتوى',
-  research: 'البحث والتحليل',
-  image: 'الصور والتصميم',
-  pdf: 'الملفات و PDF',
-  code: 'البرمجة',
-};
-
-function showBanner(html) {
-  if (!bannerEl) return;
-  bannerEl.className = 'banner banner-error';
-  bannerEl.innerHTML = html;
-  bannerEl.hidden = false;
+function ageFromDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return -1;
+  const d=new Date(value+"T00:00:00Z");
+  if(Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==value) return -1;
+  const now=new Date();
+  let age=now.getUTCFullYear()-d.getUTCFullYear();
+  if(now.getUTCMonth()<d.getUTCMonth()||(now.getUTCMonth()===d.getUTCMonth()&&now.getUTCDate()<d.getUTCDate())) age--;
+  return age;
 }
-
-function hideBanner() {
-  if (bannerEl) bannerEl.hidden = true;
+async function api(path,options={}){
+  const response=await fetch(path,{credentials:"same-origin",...options});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.error||"request_failed");
+  return data;
 }
-
-// ===== المؤشر المخصص =====
-(function initCursor() {
-  const dot = $('cursorDot');
-  const ring = $('cursorRing');
-  if (!dot || !ring) return;
-  if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
-
-  let rx = 0, ry = 0, tx = 0, ty = 0;
-
-  addEventListener('mousemove', (e) => {
-    tx = e.clientX;
-    ty = e.clientY;
-    dot.style.opacity = '1';
-    ring.style.opacity = '1';
-    dot.style.transform = `translate(${tx}px, ${ty}px) translate(-50%, -50%)`;
+function showScreen(name){
+  $("ageGate").hidden=name!=="ageGate";
+  $("appScreen").hidden=name!=="appScreen";
+}
+function applyLanguage(){
+  document.documentElement.lang=state.lang;
+  document.documentElement.dir=state.lang==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    const key=el.dataset.i18n;
+    if(words[state.lang][key]) el.innerHTML=words[state.lang][key];
   });
-
-  addEventListener('mousedown', () => ring.classList.add('is-down'));
-  addEventListener('mouseup', () => ring.classList.remove('is-down'));
-
-  document.addEventListener('mouseover', (e) => {
-    if (e.target.closest('button, a, input, textarea')) ring.classList.add('is-hover');
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{
+    const key=el.dataset.i18nPlaceholder;
+    if(words[state.lang][key]) el.placeholder=words[state.lang][key];
   });
-  document.addEventListener('mouseout', (e) => {
-    if (e.target.closest('button, a, input, textarea')) ring.classList.remove('is-hover');
-  });
-
-  (function raf() {
-    rx += (tx - rx) * 0.18;
-    ry += (ty - ry) * 0.18;
-    ring.style.transform = `translate(${rx}px, ${ry}px) translate(-50%, -50%)`;
-    requestAnimationFrame(raf);
-  })();
-})();
-
-// ===== فحص الاتصال =====
-async function checkConnection() {
-  try {
-    const res = await fetch('/api/health', { method: 'GET' });
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      const issues = (data.issues || []).join(', ') || `HTTP ${res.status}`;
-      showBanner(`⚠️ <strong>إعدادات ناقصة:</strong> ${issues}`);
-      return false;
-    }
-
-    hideBanner();
-    return true;
-  } catch (err) {
-    showBanner(
-      `⚠️ <strong>تعذر الاتصال بالخادم</strong> — أعد النشر وتحقق من Vercel Logs` +
-      `<small>(${err.message})</small>`
-    );
-    return false;
-  }
+  $("languageButton").textContent=state.lang==="ar"?"EN":"عربي";
+  $("currentToolTitle").textContent=t(toolLabels[state.tool]||"assistant");
+  $("promptInput").placeholder=t("composerPlaceholder");
+  document.title=state.lang==="ar"?"Lumio — مساحة واحدة لكل أفكارك":"Lumio — One space for your ideas";
 }
-
-// ===== المصادقة =====
-function setAuthMode(mode) {
-  authMode = mode;
-  document.querySelectorAll('.auth-tab').forEach(t =>
-    t.classList.toggle('active', t.dataset.mode === mode)
-  );
-  authSubmit.querySelector('span').textContent = mode === 'login' ? 'دخول' : 'إنشاء حساب';
-  passwordInput.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
-  authError.textContent = '';
+function setTheme(theme){
+  document.documentElement.dataset.theme=theme;
+  $("themeButton").textContent=theme==="light"?"☾":"☼";
+  try{localStorage.setItem("lumio_theme",theme);}catch{}
 }
-
-document.querySelectorAll('.auth-tab').forEach(t =>
-  t.addEventListener('click', () => setAuthMode(t.dataset.mode))
-);
-
-pwToggle.addEventListener('click', () => {
-  const isPw = passwordInput.type === 'password';
-  passwordInput.type = isPw ? 'text' : 'password';
-  pwToggle.textContent = isPw ? '◌' : '◉';
-});
-
-authForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  authError.textContent = '';
-
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
-
-  if (!email || !password) {
-    authError.textContent = 'املأ جميع الحقول.';
-    return;
-  }
-
-  authSubmit.disabled = true;
-  authSubmit.querySelector('span').textContent = '...';
-
-  try {
-    const res = await fetch(`/api/auth/${authMode}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-
-    let data = {};
-    try { data = await res.json(); } catch {}
-
-    if (!res.ok) throw new Error(data.error || `http_${res.status}`);
-
-    sessionStorage.setItem(TOKEN_KEY, data.token);
-    enterApp();
-  } catch (err) {
-    const map = {
-      invalid_credentials: 'بيانات غير صحيحة.',
-      email_exists: 'البريد مسجّل مسبقاً.',
-      weak_password: 'كلمة المرور قصيرة (8 أحرف على الأقل).',
-      invalid_email: 'بريد غير صالح.',
-      too_many_requests: 'محاولات كثيرة. انتظر دقيقة.',
-      server_error: 'خطأ في الخادم. حاول لاحقاً.',
-    };
-
-    if (err.message === 'Failed to fetch' || err.name === 'TypeError') {
-      authError.textContent = 'تعذر الاتصال بالخادم. تحقق من النشر.';
-      checkConnection();
-    } else {
-      authError.textContent = map[err.message] || `خطأ: ${err.message}`;
-    }
-  } finally {
-    authSubmit.disabled = false;
-    authSubmit.querySelector('span').textContent = authMode === 'login' ? 'دخول' : 'إنشاء حساب';
-  }
-});
-
-function enterApp() {
-  authScreen.hidden = true;
-  appScreen.hidden = false;
-  restoreChat();
-  promptInput.focus();
+function renderMessage(text,role,extra=""){
+  const el=document.createElement("div");
+  el.className="message "+role+(extra?" "+extra:"");
+  el.textContent=text;
+  $("conversation").appendChild(el);
+  $("conversation").scrollTop=$("conversation").scrollHeight;
+  return el;
 }
-
-function restoreChat() {
-  const saved = sessionStorage.getItem(CHAT_KEY);
-  if (!saved) return;
-  try {
-    const msgs = JSON.parse(saved);
-    if (Array.isArray(msgs) && msgs.length) {
-      welcome.style.display = 'none';
-      msgs.forEach(m => renderMessage(m.text, m.type));
-    }
-  } catch {}
+function growInput(){
+  const el=$("promptInput");
+  el.style.height="auto";
+  el.style.height=Math.min(el.scrollHeight,140)+"px";
 }
-
-function saveChat() {
-  const msgs = [...chat.querySelectorAll('.message')].map(el => ({
-    text: el.textContent,
-    type: el.classList.contains('user') ? 'user' : 'ai',
+function bindSuggestions(){
+  document.querySelectorAll(".prompt-card").forEach(btn=>btn.addEventListener("click",()=>{
+    $("promptInput").value=btn.dataset.prompt||"";
+    $("promptInput").focus();
+    growInput();
   }));
-  sessionStorage.setItem(CHAT_KEY, JSON.stringify(msgs));
+}
+function resetConversation(){
+  $("conversation").replaceChildren();
+  const welcome=document.createElement("div");
+  welcome.id="welcomeView";
+  welcome.className="welcome-view";
+  welcome.innerHTML='<div class="welcome-symbol">✧</div><p class="eyebrow" data-i18n="welcomeEyebrow"></p><h1 data-i18n="welcomeTitle"></h1><p class="welcome-description" data-i18n="welcomeDescription"></p><div class="prompt-grid"><button class="prompt-card" data-prompt="Help me plan a new project." type="button"><span>✧</span><strong data-i18n="suggestPlan"></strong><small data-i18n="suggestPlanSub"></small></button><button class="prompt-card" data-prompt="Draft a clear professional email." type="button"><span>✎</span><strong data-i18n="suggestEmail"></strong><small data-i18n="suggestEmailSub"></small></button><button class="prompt-card" data-prompt="Analyse this idea and list strengths and risks." type="button"><span>⌕</span><strong data-i18n="suggestAnalyse"></strong><small data-i18n="suggestAnalyseSub"></small></button><button class="prompt-card" data-prompt="Help me design a modern web page structure." type="button"><span>⌘</span><strong data-i18n="suggestBuild"></strong><small data-i18n="suggestBuildSub"></small></button></div>';
+  $("conversation").appendChild(welcome);
+  applyLanguage();
+  bindSuggestions();
+}
+function selectTool(tool){
+  state.tool=tool;
+  document.querySelectorAll(".tool-link").forEach(btn=>btn.classList.toggle("is-active",btn.dataset.tool===tool));
+  $("currentToolTitle").textContent=t(toolLabels[tool]||"assistant");
+}
+function validFile(file){
+  return /\.(pdf|txt|md|csv|json|js|ts|py|html|css|jpg|jpeg|png|webp)$/i.test(file.name)&&
+    (file.type==="application/pdf"||file.type.startsWith("image/")||file.type.startsWith("text/")||file.type==="application/json");
+}
+function setFile(file){
+  state.file=file;
+  $("attachmentBar").hidden=!file;
+  $("attachmentName").textContent=file?file.name:"";
+  $("fileInput").value="";
 }
 
-document.querySelectorAll('.tool').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentTool = btn.dataset.tool;
-    toolTitle.textContent = TOOL_NAMES[currentTool] || currentTool;
-  });
+$("ageContinue").addEventListener("click",async()=>{
+  $("ageError").textContent="";
+  const dob=$("birthDate").value;
+  if(ageFromDate(dob)<18){$("ageError").textContent=t("ageError");return;}
+  if(!$("adultConfirm").checked){$("ageError").textContent=t("confirmError");return;}
+  $("ageContinue").disabled=true;
+  try{
+    await api("/api/age-check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dob,confirmed:true})});
+    showScreen("appScreen");
+    resetConversation();
+  }catch(error){
+    $("ageError").textContent=error.message==="under_18"?t("ageError"):t("ageUnavailable");
+  }finally{$("ageContinue").disabled=false;}
 });
-
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (isLoading) return;
-
-  const text = promptInput.value.trim();
-  if (!text) return;
-
-  if (welcome && welcome.style.display !== 'none') welcome.style.display = 'none';
-
-  renderMessage(text, 'user');
-  promptInput.value = '';
-  promptInput.style.height = 'auto';
-
-  const aiMsg = renderMessage('...', 'ai');
-  aiMsg.classList.add('loading');
-  setLoading(true);
-
-  try {
-    const token = sessionStorage.getItem(TOKEN_KEY);
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-      body: JSON.stringify({ prompt: text, tool: currentTool }),
-    });
-
-    if (res.status === 401) {
-      logout();
-      throw new Error('expired');
-    }
-
-    let data = {};
-    try { data = await res.json(); } catch {}
-
-    if (!res.ok) throw new Error(data.error || `http_${res.status}`);
-
-    aiMsg.textContent = data.text;
-    aiMsg.classList.remove('loading');
-    setStatus('جاهز');
-  } catch (err) {
-    aiMsg.classList.remove('loading');
-    const map = {
-      expired: 'انتهت جلستك. أعد تسجيل الدخول.',
-      too_many_requests: 'محاولات كثيرة. انتظر دقيقة.',
-      invalid_prompt: 'الطلب طويل جداً أو فارغ.',
-    };
-    aiMsg.textContent = map[err.message] || 'عذراً، حدث خطأ. حاول مرة أخرى.';
-    setStatus('خطأ', 'error');
-  } finally {
-    setLoading(false);
-    saveChat();
+$("languageButton").addEventListener("click",()=>{
+  state.lang=state.lang==="ar"?"en":"ar";
+  applyLanguage();
+});
+$("themeButton").addEventListener("click",()=>setTheme(document.documentElement.dataset.theme==="light"?"dark":"light"));
+document.querySelectorAll(".tool-link").forEach(btn=>btn.addEventListener("click",()=>selectTool(btn.dataset.tool)));
+$("newChat").addEventListener("click",resetConversation);
+$("logoutButton").addEventListener("click",async()=>{
+  try{await api("/api/age-logout",{method:"POST"});}catch{}
+  $("birthDate").value="";
+  $("adultConfirm").checked=false;
+  $("ageError").textContent="";
+  showScreen("ageGate");
+});
+$("attachButton").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",()=>{
+  const file=$("fileInput").files[0];
+  if(!file)return;
+  if(file.size>6*1024*1024){alert(t("fileTooLarge"));return;}
+  if(!validFile(file)){alert(t("fileType"));return;}
+  setFile(file);
+});
+$("removeAttachment").addEventListener("click",()=>setFile(null));
+$("promptInput").addEventListener("input",growInput);
+$("promptInput").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("chatForm").requestSubmit();}
+});
+$("chatForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(state.busy)return;
+  const prompt=$("promptInput").value.trim();
+  if(!prompt&&!state.file){$("promptInput").focus();return;}
+  if($("welcomeView"))$("welcomeView").remove();
+  renderMessage(prompt||(state.lang==="ar"?"ملف مرفق: "+state.file.name:"Attached file: "+state.file.name),"user");
+  const pending=renderMessage(t("thinking"),"ai","pending");
+  state.busy=true;
+  $("sendButton").disabled=true;
+  try{
+    await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,tool:state.tool})});
+  }catch(error){
+    pending.textContent=error.message==="ai_disabled"?t("aiDisabled"):t("ageError");
+    pending.classList.remove("pending");
+    pending.classList.add("error");
+    if(error.message==="age_required")showScreen("ageGate");
+  }finally{
+    setFile(null);
+    $("promptInput").value="";
+    growInput();
+    state.busy=false;
+    $("sendButton").disabled=false;
   }
 });
 
-function renderMessage(text, type) {
-  const div = document.createElement('div');
-  div.className = `message ${type}`;
-  div.textContent = text;
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
-  return div;
-}
-
-function setLoading(on) {
-  isLoading = on;
-  sendBtn.disabled = on;
-  if (on) setStatus('يفكر...', 'loading');
-}
-
-function setStatus(t, type) {
-  statusEl.textContent = t;
-  statusEl.className = 'status' + (type ? ' ' + type : '');
-}
-
-promptInput.addEventListener('input', () => {
-  promptInput.style.height = 'auto';
-  promptInput.style.height = Math.min(promptInput.scrollHeight, 150) + 'px';
-});
-
-promptInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    form.requestSubmit();
-  }
-});
-
-document.querySelectorAll('.suggestion').forEach(b => {
-  b.addEventListener('click', () => {
-    promptInput.value = b.dataset.prompt;
-    promptInput.focus();
-    promptInput.dispatchEvent(new Event('input'));
-  });
-});
-
-async function logout() {
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  try {
-    await fetch('/api/auth/logout', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-  } catch {}
-
-  sessionStorage.clear();
-  chat.querySelectorAll('.message').forEach(m => m.remove());
-  if (welcome) welcome.style.display = '';
-  appScreen.hidden = true;
-  authScreen.hidden = false;
-  emailInput.value = '';
-  passwordInput.value = '';
-  authError.textContent = '';
-}
-
-logoutBtn.addEventListener('click', logout);
-
-clearBtn.addEventListener('click', () => {
-  chat.querySelectorAll('.message').forEach(m => m.remove());
-  if (welcome) welcome.style.display = '';
-  sessionStorage.removeItem(CHAT_KEY);
-});
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  themeToggle.textContent = theme === 'dark' ? '☀' : '☾';
-}
-
-themeToggle.addEventListener('click', () => {
-  const isLight = document.documentElement.dataset.theme === 'light';
-  applyTheme(isLight ? 'dark' : 'light');
-});
-
-(async function boot() {
-  applyTheme(DEFAULT_THEME);
-
-  const defaultToolBtn = document.querySelector(`.tool[data-tool="${DEFAULT_TOOL}"]`);
-  if (defaultToolBtn) {
-    document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
-    defaultToolBtn.classList.add('active');
-    currentTool = DEFAULT_TOOL;
-    toolTitle.textContent = TOOL_NAMES[DEFAULT_TOOL] || DEFAULT_TOOL;
-  }
-
-  const ok = await checkConnection();
-  if (!ok) return;
-
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  if (!token) return;
-
-  try {
-    const res = await fetch('/api/auth/verify', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-
-    if (!res.ok) {
-      sessionStorage.clear();
-      return;
-    }
-
-    const data = await res.json().catch(() => ({}));
-    if (data.email) emailInput.value = data.email;
-    enterApp();
-  } catch {}
+try{setTheme(localStorage.getItem("lumio_theme")==="dark"?"dark":"light");}catch{setTheme("light");}
+applyLanguage();
+bindSuggestions();
+selectTool("assistant");
+(async()=>{
+  try{
+    const status=await api("/api/age-status");
+    showScreen(status.eligible?"appScreen":"ageGate");
+    if(status.eligible)resetConversation();
+  }catch{showScreen("ageGate");}
 })();

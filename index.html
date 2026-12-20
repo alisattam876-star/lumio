@@ -1,118 +1,100 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Lumio — مساحة واحدة هادئة لكل مهمة ذكية">
-  <title>Lumio — مساحة واحدة هادئة</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Lumio — مساحة عمل ذكية للبالغين تجمع أدوات التفكير والكتابة والتحليل والإبداع والملفات والبرمجة.">
+  <meta name="theme-color" content="#f7f5f1">
+  <title>Lumio — مساحة واحدة لكل أفكارك</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
 
-  <div class="banner" id="banner" hidden></div>
-  <div class="cursor-dot" id="cursorDot"></div>
-  <div class="cursor-ring" id="cursorRing"></div>
+  <main id="ageGate" class="screen gate-screen">
+    <section class="gate-card">
+      <div class="brand brand-large"><span class="brand-mark">L</span><span>Lumio</span></div>
+      <p class="eyebrow" data-i18n="privateSpace">A PRIVATE SPACE FOR BETTER WORK</p>
+      <h1 data-i18n="ageTitle">مساحة مخصصة للبالغين</h1>
+      <p class="gate-copy" data-i18n="ageCopy">Lumio خدمة مخصصة للأشخاص الذين أتمّوا 18 عاماً. أدخل تاريخ ميلادك للمتابعة.</p>
+      <label class="field">
+        <span data-i18n="birthDate">تاريخ الميلاد</span>
+        <input id="birthDate" type="date" required autocomplete="bday">
+      </label>
+      <label class="confirm-row">
+        <input id="adultConfirm" type="checkbox">
+        <span data-i18n="adultConfirm">أؤكد أن عمري 18 عاماً أو أكثر.</span>
+      </label>
+      <p id="ageError" class="form-error" role="alert"></p>
+      <button id="ageContinue" class="primary-button" type="button"><span data-i18n="continue">متابعة</span><span aria-hidden="true">↗</span></button>
+      <p class="fine-print" data-i18n="agePrivacy">لا نحتفظ بتاريخ ميلادك بعد التحقق الأولي. قد تتطلب بعض البلدان وسيلة تحقق عمر إضافية.</p>
+      <div class="gate-foot"><span>© Lumio</span><span>18+</span></div>
+    </section>
+  </main>
 
-  <!-- ============ شاشة المصادقة ============ -->
-  <section class="auth" id="authScreen">
-    <div class="auth-visual" aria-hidden="true">
-      <div class="mesh"></div>
-      <div class="auth-brand">
-        <span class="logo-dot"></span>
-        <span>Lumio</span>
+  <main id="appScreen" class="app-shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand"><span class="brand-mark">L</span><span>Lumio</span></div>
+        <button id="newChat" class="icon-button" type="button" aria-label="محادثة جديدة">＋</button>
       </div>
-      <p class="auth-tagline">مساحة واحدة هادئة<br>لكل مهمة ذكية.</p>
-      <div class="auth-orbs"><span></span><span></span><span></span></div>
-    </div>
-
-    <div class="auth-panel">
-      <div class="auth-card glass">
-        <div class="auth-tabs">
-          <button class="auth-tab active" data-mode="login" type="button">دخول</button>
-          <button class="auth-tab" data-mode="register" type="button">حساب جديد</button>
-        </div>
-
-        <form id="authForm" novalidate>
-          <label class="field">
-            <span>البريد الإلكتروني</span>
-            <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required>
-          </label>
-          <label class="field">
-            <span>كلمة المرور</span>
-            <div class="pw-wrap">
-              <input type="password" id="password" autocomplete="current-password" placeholder="8 أحرف على الأقل" minlength="8" required>
-              <button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">◉</button>
-            </div>
-          </label>
-          <p class="auth-error" id="authError" role="alert"></p>
-          <button type="submit" class="btn-primary" id="authSubmit">
-            <span>دخول</span>
-          </button>
-        </form>
-
-        <p class="auth-note">جلسة مؤقتة — تُحذف بيانات المحادثة عند إغلاق التبويب.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ شاشة التطبيق ============ -->
-  <section class="app" id="appScreen" hidden>
-    <aside class="sidebar glass-soft">
-      <div class="logo">
-        <span class="logo-dot"></span>
-        <span class="logo-text">Lumio</span>
-      </div>
-
-      <nav class="tools" aria-label="الأدوات">
-        <button class="tool active" data-tool="assistant" type="button"><span class="tool-icon">✦</span><span>المساعد الذكي</span></button>
-        <button class="tool" data-tool="write" type="button"><span class="tool-icon">✎</span><span>الكتابة والمحتوى</span></button>
-        <button class="tool" data-tool="research" type="button"><span class="tool-icon">◎</span><span>البحث والتحليل</span></button>
-        <button class="tool" data-tool="image" type="button"><span class="tool-icon">◈</span><span>الصور والتصميم</span></button>
-        <button class="tool" data-tool="pdf" type="button"><span class="tool-icon">▤</span><span>الملفات و PDF</span></button>
-        <button class="tool" data-tool="code" type="button"><span class="tool-icon">⌘</span><span>البرمجة</span></button>
+      <p class="nav-label" data-i18n="workspace">مساحة العمل</p>
+      <nav class="tool-nav" aria-label="Tools">
+        <button class="tool-link is-active" data-tool="assistant" type="button"><span class="tool-symbol">✧</span><span data-i18n="assistant">المساعد الذكي</span></button>
+        <button class="tool-link" data-tool="write" type="button"><span class="tool-symbol">✎</span><span data-i18n="writing">الكتابة والمحتوى</span></button>
+        <button class="tool-link" data-tool="research" type="button"><span class="tool-symbol">⌕</span><span data-i18n="research">البحث والتحليل</span></button>
+        <button class="tool-link" data-tool="image" type="button"><span class="tool-symbol">◈</span><span data-i18n="visual">الصور والتصميم</span></button>
+        <button class="tool-link" data-tool="files" type="button"><span class="tool-symbol">▤</span><span data-i18n="files">الملفات و PDF</span></button>
+        <button class="tool-link" data-tool="code" type="button"><span class="tool-symbol">⌘</span><span data-i18n="coding">البرمجة</span></button>
       </nav>
-
-      <div class="sidebar-footer">
-        <button id="themeToggle" class="footer-btn" type="button" aria-label="تبديل الوضع">☀</button>
-        <button id="clearBtn" class="footer-btn" type="button" aria-label="مسح المحادثة">مسح</button>
-        <button id="logoutBtn" class="footer-btn" type="button" aria-label="تسجيل الخروج">خروج</button>
+      <div class="sidebar-bottom">
+        <div class="adult-pill"><span class="status-dot"></span><span data-i18n="adultSpace">مساحة للبالغين 18+</span></div>
+        <button id="logoutButton" class="logout-button" type="button"><span>↪</span><span data-i18n="signOut">تسجيل الخروج</span></button>
       </div>
     </aside>
 
-    <main class="main">
+    <section class="workspace">
       <header class="topbar">
-        <div class="tool-title" id="toolTitle">المساعد الذكي</div>
-        <div class="status" id="status">جاهز</div>
+        <div class="mobile-brand"><span class="brand-mark">L</span><span>Lumio</span></div>
+        <div class="page-context"><span class="context-dot"></span><span id="currentToolTitle" data-i18n="assistant">المساعد الذكي</span></div>
+        <div class="top-actions">
+          <button id="languageButton" class="quiet-button" type="button">EN</button>
+          <button id="themeButton" class="icon-button" type="button" aria-label="Toggle theme">☼</button>
+        </div>
       </header>
 
-      <div class="chat" id="chat">
-        <div class="welcome" id="welcome">
-          <h1>مساحة واحدة هادئة<br>لكل مهمة ذكية</h1>
-          <p>اكتب طلبك، وسيتولى Lumio الباقي.</p>
-          <div class="suggestions">
-            <button class="suggestion" data-prompt="اكتب لي بريداً إلكترونياً احترافياً لطلب اجتماع" type="button">بريد احترافي</button>
-            <button class="suggestion" data-prompt="لخص لي هذا النص: " type="button">تلخيص نص</button>
-            <button class="suggestion" data-prompt="اكتب دالة Python لترتيب قائمة" type="button">كود Python</button>
-            <button class="suggestion" data-prompt="اقترح أفكاراً لتصميم شعار لعلامة هادئة" type="button">أفكار تصميم</button>
+      <section class="conversation" id="conversation">
+        <div id="welcomeView" class="welcome-view">
+          <div class="welcome-symbol">✧</div>
+          <p class="eyebrow" data-i18n="welcomeEyebrow">YOUR IDEAS, IN GOOD HANDS</p>
+          <h1 data-i18n="welcomeTitle">ما الذي ترغب<br>في إنجازه اليوم؟</h1>
+          <p class="welcome-description" data-i18n="welcomeDescription">ابدأ بفكرة أو سؤال أو مهمة. اختر الأداة المناسبة، واترك لـ Lumio تنظيم الخطوة التالية.</p>
+          <div class="prompt-grid">
+            <button class="prompt-card" data-prompt="ساعدني في وضع خطة واضحة لمشروع جديد." type="button"><span>✧</span><strong data-i18n="suggestPlan">خطّط لمشروع</strong><small data-i18n="suggestPlanSub">حوّل الفكرة إلى خطوات</small></button>
+            <button class="prompt-card" data-prompt="اكتب لي مسودة بريد إلكتروني احترافي وواضح." type="button"><span>✎</span><strong data-i18n="suggestEmail">اكتب رسالة</strong><small data-i18n="suggestEmailSub">صياغة أنيقة ومباشرة</small></button>
+            <button class="prompt-card" data-prompt="حلّل هذه الفكرة وحدد نقاط القوة والمخاطر والفرص." type="button"><span>⌕</span><strong data-i18n="suggestAnalyse">حلّل فكرة</strong><small data-i18n="suggestAnalyseSub">رؤية منظمة ومتوازنة</small></button>
+            <button class="prompt-card" data-prompt="ساعدني في تصميم هيكل أولي لصفحة ويب حديثة." type="button"><span>⌘</span><strong data-i18n="suggestBuild">ابنِ شيئاً</strong><small data-i18n="suggestBuildSub">من الفكرة إلى النموذج</small></button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <form class="input-box" id="inputForm">
-        <textarea id="prompt" placeholder="اكتب طلبك هنا..." rows="1" aria-label="طلبك"></textarea>
-        <button type="submit" id="sendBtn" aria-label="إرسال">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
-          </svg>
-        </button>
-      </form>
-    </main>
-  </section>
-
-  <script src="./config.js"></script>
+      <section class="composer-wrap">
+        <div id="attachmentBar" class="attachment-bar" hidden><span id="attachmentName"></span><button id="removeAttachment" type="button" aria-label="Remove file">×</button></div>
+        <form id="chatForm" class="composer">
+          <input id="fileInput" type="file" hidden accept=".pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.jpg,.jpeg,.png,.webp">
+          <button id="attachButton" class="composer-tool" type="button" aria-label="Attach file">＋</button>
+          <textarea id="promptInput" rows="1" placeholder="اكتب ما تريد العمل عليه..." data-i18n-placeholder="composerPlaceholder" aria-label="Your message"></textarea>
+          <span class="composer-divider"></span>
+          <button id="sendButton" class="send-button" type="submit" aria-label="Send message">↑</button>
+        </form>
+        <p class="composer-note" data-i18n="composerNote">قد يخطئ الذكاء الاصطناعي. راجع المعلومات المهمة قبل الاعتماد عليها.</p>
+      </section>
+    </section>
+  </main>
   <script src="./app.js"></script>
 </body>
 </html>
